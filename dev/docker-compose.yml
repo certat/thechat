@@ -1,0 +1,108 @@
+name: thechat-dev
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:18-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-thechat}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-thechat-dev-password}
+      POSTGRES_DB: ${DB_NAME:-thechat}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-thechat} -d ${DB_NAME:-thechat}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mailhog:
+    image: ${MAILHOG_IMAGE:-mailhog/mailhog:v1.0.1}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+    logging:
+      driver: none
+
+  thechat:
+    build:
+      context: ..
+      dockerfile: build/Dockerfile
+      args: [NIX_IMAGE, NIX_CORES]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailhog:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8065:8065"
+    volumes:
+      - thechat-data:/var/lib/thechat
+    environment:
+      THECHAT_DB_HOST: postgres
+      THECHAT_DB_PORT: "5432"
+
+      MM_SQLSETTINGS_DRIVERNAME: postgres
+      MM_SQLSETTINGS_DATASOURCE: >-
+        postgres://${DB_USER:-thechat}:${DB_PASSWORD:-thechat-dev-password}@postgres:5432/${DB_NAME:-thechat}?sslmode=disable&connect_timeout=10&binary_parameters=yes
+
+      MM_SERVICESETTINGS_SITEURL: ${SITE_URL:-http://localhost:8065}
+      MM_SERVICESETTINGS_LISTENADDRESS: ":8065"
+      MM_SERVICESETTINGS_ENABLELOCALMODE: "true"
+      MM_SERVICESETTINGS_LOCALMODESOCKETLOCATION: /var/lib/thechat/thechat_local.socket
+
+      MM_FILESETTINGS_DIRECTORY: /var/lib/thechat/data/
+      MM_PLUGINSETTINGS_DIRECTORY: /var/lib/thechat/plugins
+      MM_PLUGINSETTINGS_CLIENTDIRECTORY: /var/lib/thechat/data/.plugins/client
+      MM_LOGSETTINGS_FILELOCATION: /var/lib/thechat/logs
+      MM_LOGSETTINGS_ENABLECONSOLE: "true"
+      MM_LOGSETTINGS_CONSOLELEVEL: ${LOG_LEVEL:-INFO}
+
+      MM_TEAMSETTINGS_SITENAME: TheChat
+      # Separate from the patched seat cap; upstream default is 50.
+      MM_TEAMSETTINGS_MAXUSERSPERTEAM: "10000"
+      MM_TEAMSETTINGS_ENABLEOPENSERVER: "true"
+
+      MM_EMAILSETTINGS_SENDEMAILNOTIFICATIONS: "true"
+      MM_EMAILSETTINGS_SMTPSERVER: mailhog
+      MM_EMAILSETTINGS_SMTPPORT: "1025"
+      MM_EMAILSETTINGS_CONNECTIONSECURITY: ""
+      MM_EMAILSETTINGS_SMTPUSERNAME: ""
+      MM_EMAILSETTINGS_SMTPPASSWORD: ""
+      MM_EMAILSETTINGS_REQUIREEMAILVERIFICATION: "false"
+      MM_EMAILSETTINGS_FEEDBACKNAME: TheChat
+      MM_EMAILSETTINGS_FEEDBACKEMAIL: no-reply@thechat.test
+      MM_EMAILSETTINGS_REPLYTOADDRESS: no-reply@thechat.test
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8065'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  setup:
+    build:
+      context: ..
+      dockerfile: build/Dockerfile
+      args: [NIX_IMAGE, NIX_CORES]
+    depends_on:
+      thechat:
+        condition: service_healthy
+    volumes:
+      - thechat-data:/var/lib/thechat
+      - ./setup.sh:/setup.sh:ro
+    environment:
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@thechat.test}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-TheChat-dev-1234!}
+      TEAM_NAME: ${TEAM_NAME:-main}
+      TEAM_DISPLAY_NAME: ${TEAM_DISPLAY_NAME:-TheChat}
+    entrypoint: ["/setup.sh"]
+    restart: "no"
+
+volumes:
+  postgres-data:
+  thechat-data:

@@ -1,0 +1,26 @@
+services:
+  thechat:
+    build: !reset null
+    image: ${NIX_IMAGE:-nixos/nix:2.24.9}
+    volumes:
+      - thechat-data:/var/lib/thechat
+      - ../result:/opt/thechat:ro
+      - ../result-devtools:/opt/devtools:ro
+      - /nix/store:/nix/store:ro
+      - ..:/src:ro
+    environment:
+      PATH: /opt/devtools/bin:/root/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/bin:/bin
+    entrypoint: ["/opt/devtools/bin/bash", "/src/build/entrypoint.sh"]
+
+  setup:
+    build: !reset null
+    image: ${NIX_IMAGE:-nixos/nix:2.24.9}
+    volumes:
+      - thechat-data:/var/lib/thechat
+      - ../result:/opt/thechat:ro
+      - ../result-devtools:/opt/devtools:ro
+      - /nix/store:/nix/store:ro
+      - ..:/src:ro
+    environment:
+      PATH: /opt/devtools/bin:/root/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/bin:/bin
+    entrypoint: ["/opt/devtools/bin/bash", "/src/dev/setup.sh"]

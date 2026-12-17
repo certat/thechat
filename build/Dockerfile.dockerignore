@@ -1,0 +1,9 @@
+# With .git present, Nix ignores untracked files and the flake looks empty.
+.git
+.gitignore
+
+result
+result-*
+
+dev/.env
+.direnv

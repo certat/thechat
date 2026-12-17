@@ -1,0 +1,9 @@
+# Runs an already built image; needs Compose v2.24+ for !reset.
+services:
+  thechat:
+    build: !reset null
+    image: registry.gitlab.sbg.nic.at/cert/the-chat # ${THECHAT_IMAGE:?set THECHAT_IMAGE}
+
+  setup:
+    build: !reset null
+    image: registry.gitlab.sbg.nic.at/cert/the-chat # ${THECHAT_IMAGE:?set THECHAT_IMAGE}

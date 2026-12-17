@@ -1,0 +1,10 @@
+result
+result-*
+dev/.env
+.direnv/
+.bin/
+.venv/
+.image/
+deps-plan.json
+deps-report.md
+__pycache__/

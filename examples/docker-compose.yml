@@ -1,0 +1,40 @@
+services:
+  thechat:
+    image: ${THECHAT_IMAGE:?set THECHAT_IMAGE to <registry>/thechat:<version>}
+    restart: unless-stopped
+    # Plain HTTP: put a TLS reverse proxy in front.
+    ports:
+      - "127.0.0.1:8065:8065"
+    # Config, uploads, plugins and logs; back this up together with the DB.
+    volumes:
+      - thechat-data:/var/lib/thechat
+    environment:
+      THECHAT_DB_HOST: ${DB_HOST:?}
+      THECHAT_DB_PORT: ${DB_PORT:-5432}
+      MM_SQLSETTINGS_DRIVERNAME: postgres
+      # URL-encode special characters in the password.
+      MM_SQLSETTINGS_DATASOURCE: >-
+        postgres://${DB_USER:?}:${DB_PASSWORD:?}@${DB_HOST}:${DB_PORT:-5432}/${DB_NAME:?}?sslmode=${DB_SSLMODE:-require}&connect_timeout=10&binary_parameters=yes
+
+      MM_SERVICESETTINGS_SITEURL: ${SITE_URL:?}
+      # Separate from the patched seat cap; upstream default is 50.
+      MM_TEAMSETTINGS_MAXUSERSPERTEAM: "10000"
+
+      MM_EMAILSETTINGS_SENDEMAILNOTIFICATIONS: "true"
+      MM_EMAILSETTINGS_SMTPSERVER: ${SMTP_HOST:?}
+      MM_EMAILSETTINGS_SMTPPORT: ${SMTP_PORT:-587}
+      MM_EMAILSETTINGS_CONNECTIONSECURITY: ${SMTP_SECURITY:-STARTTLS}
+      MM_EMAILSETTINGS_ENABLESMTPAUTH: ${SMTP_AUTH:-true}
+      MM_EMAILSETTINGS_SMTPUSERNAME: ${SMTP_USER:-}
+      MM_EMAILSETTINGS_SMTPPASSWORD: ${SMTP_PASSWORD:-}
+      MM_EMAILSETTINGS_FEEDBACKEMAIL: ${MAIL_FROM:?}
+      MM_EMAILSETTINGS_REPLYTOADDRESS: ${MAIL_FROM:?}
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8065'"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+
+volumes:
+  thechat-data:
